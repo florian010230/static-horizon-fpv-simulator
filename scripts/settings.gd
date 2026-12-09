@@ -124,10 +124,10 @@ var battery_enabled: bool = false
 var units: int = 0
 
 func speed_text(mps: float) -> String:
-	return ("%dmph" % int(round(mps * 2.23694))) if units == 1 else ("%dkm/h" % int(round(mps * 3.6)))
+	return ("%d mph" % int(round(mps * 2.23694))) if units == 1 else ("%d km/h" % int(round(mps * 3.6)))
 
 func height_text(m: float) -> String:
-	return ("%dft" % int(round(m * 3.28084))) if units == 1 else ("%dm" % int(round(m)))
+	return ("%d ft" % int(round(m * 3.28084))) if units == 1 else ("%d m" % int(round(m)))
 
 ## A drone spec tag ("150 km/h", "245 g") in the chosen units.
 func spec_tag(tag: String) -> String:

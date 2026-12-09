@@ -69,6 +69,7 @@ var _osd: Control
 var _osd_labels: Dictionary = {}
 var _osd_warn_t: float = 0.0
 var _flight_status: GridContainer
+var _flight_telemetry: GridContainer
 
 func _overlay_label(parent: Control, preset: int, pos: Vector2, align: int, size: int = OVERLAY_FONT_SIZE) -> Label:
 	var l := Label.new()
@@ -116,6 +117,35 @@ func _build_flight_status() -> void:
 		value.custom_minimum_size.x = value_width
 		_osd_labels[key] = value
 
+func _build_flight_telemetry() -> void:
+	_flight_telemetry = GridContainer.new()
+	_flight_telemetry.columns = 3
+	_flight_telemetry.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_flight_telemetry.offset_left = OVERLAY_MARGIN
+	_flight_telemetry.offset_right = OVERLAY_MARGIN
+	_flight_telemetry.offset_top = -OVERLAY_MARGIN
+	_flight_telemetry.offset_bottom = -OVERLAY_MARGIN
+	_flight_telemetry.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_flight_telemetry.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flight_telemetry.add_theme_constant_override("h_separation", 14)
+	_flight_telemetry.add_theme_constant_override("v_separation", 0)
+	_osd.add_child(_flight_telemetry)
+	# Imperial altitude can reach four digits, so reserve that width up front.
+	var value_width := ceilf(_osd_font().get_string_size("0000", HORIZONTAL_ALIGNMENT_LEFT, -1, OVERLAY_FONT_SIZE).x)
+	for key in ["thr", "alt", "spd"]:
+		var title := _overlay_label(_flight_telemetry, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_LEFT)
+		title.text = key.to_upper()
+		title.custom_minimum_size.y = OVERLAY_ROW
+		var value := _overlay_label(_flight_telemetry, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_RIGHT)
+		value.custom_minimum_size.x = value_width
+		_osd_labels[key] = value
+		_osd_labels[key + "_unit"] = _overlay_label(_flight_telemetry, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_LEFT)
+
+func _set_telemetry(key: String, reading: String) -> void:
+	var parts := reading.split(" ", false, 1)
+	_osd_labels[key].text = parts[0]
+	_osd_labels[key + "_unit"].text = parts[1]
+
 static var _mono: Font
 static func _osd_font() -> Font:
 	if _mono == null:
@@ -148,10 +178,8 @@ func _build_osd() -> void:
 	_osd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_osd)
 	_build_flight_status()
+	_build_flight_telemetry()
 	_osd_label("time", Control.PRESET_CENTER_TOP, Vector2(0, OVERLAY_MARGIN), HORIZONTAL_ALIGNMENT_CENTER)
-	_osd_label("thr", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW * 3), HORIZONTAL_ALIGNMENT_LEFT)
-	_osd_label("alt", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW * 2), HORIZONTAL_ALIGNMENT_LEFT)
-	_osd_label("spd", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW), HORIZONTAL_ALIGNMENT_LEFT)
 	# Battery readouts and flight alerts sit below the FPS counter.
 	_osd_label("bat", Control.PRESET_TOP_LEFT, Vector2(16, 50), HORIZONTAL_ALIGNMENT_LEFT)
 	_osd_label("mah", Control.PRESET_TOP_LEFT, Vector2(16, 84), HORIZONTAL_ALIGNMENT_LEFT, 20)
@@ -178,12 +206,12 @@ func _update_osd(delta: float) -> void:
 	_osd_labels.time.text = "%02d:%02d" % [t / 60, t % 60]
 	for k in ["bat", "mah"]:
 		_osd_labels[k].visible = bat_on
-	_osd_labels.thr.text = "THR %d%%" % int(round(InputManager.get_throttle() * 100.0))
-	_osd_labels.alt.text = "ALT " + Settings.height_text(maxf(0.0, _drone.global_position.y - _drone._spawn_transform.origin.y))
-	_osd_labels.spd.text = "SPD " + Settings.speed_text(_drone.linear_velocity.length())
+	_set_telemetry("thr", "%d %%" % int(round(InputManager.get_throttle() * 100.0)))
+	_set_telemetry("alt", Settings.height_text(maxf(0.0, _drone.global_position.y - _drone._spawn_transform.origin.y)))
+	_set_telemetry("spd", Settings.speed_text(_drone.linear_velocity.length()))
 	_flight_status.visible = osd_on
-	for k in ["thr", "alt", "spd", "time"]:
-		_osd_labels[k].visible = osd_on
+	_flight_telemetry.visible = osd_on
+	_osd_labels.time.visible = osd_on
 	# Video link quality (FpvVideo) - not on the Clean camera.
 	_osd_labels.lq.visible = osd_on and video.link_quality >= 0
 	_osd_labels.lq.text = "LQ %d" % video.link_quality
