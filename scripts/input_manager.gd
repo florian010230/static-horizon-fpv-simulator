@@ -521,9 +521,9 @@ func arm_hint() -> String:
 	if armed:
 		return ""
 	if _joy_connected() and arm_is_switch and arm_switch_on():
-		return "flip the arm switch off, then on" if can_arm() else "lower throttle, then flip the arm switch off and on"
+		return "Flip the arm switch off, then on" if can_arm() else "Lower throttle, then flip the arm switch off and on"
 	if not can_arm():
-		return "lower throttle to arm"
+		return "Lower throttle and arm the drone"
 	return ""
 
 ## Human-readable name of the arm control, for the HUD and Settings.

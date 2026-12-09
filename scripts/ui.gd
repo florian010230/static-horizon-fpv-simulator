@@ -70,6 +70,9 @@ var _osd_labels: Dictionary = {}
 var _osd_warn_t: float = 0.0
 var _flight_status: GridContainer
 var _flight_telemetry: GridContainer
+var _flight_alert: CenterContainer
+var _flight_alert_title: Label
+var _flight_alert_detail: Label
 
 func _overlay_label(parent: Control, preset: int, pos: Vector2, align: int, size: int = OVERLAY_FONT_SIZE) -> Label:
 	var l := Label.new()
@@ -146,6 +149,21 @@ func _set_telemetry(key: String, reading: String) -> void:
 	_osd_labels[key].text = parts[0]
 	_osd_labels[key + "_unit"].text = parts[1]
 
+func _build_flight_alert() -> void:
+	_flight_alert = CenterContainer.new()
+	_flight_alert.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flight_alert.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flight_alert.hide()
+	_osd.add_child(_flight_alert)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flight_alert.add_child(lines)
+	_flight_alert_title = _overlay_label(lines, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	_flight_alert_detail = _overlay_label(lines, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_CENTER, 30)
+	const ALERT_RED := Color("#ff2929")
+	_flight_alert_title.add_theme_color_override("font_color", ALERT_RED)
+	_flight_alert_detail.add_theme_color_override("font_color", ALERT_RED)
+
 static var _mono: Font
 static func _osd_font() -> Font:
 	if _mono == null:
@@ -180,12 +198,12 @@ func _build_osd() -> void:
 	_build_flight_status()
 	_build_flight_telemetry()
 	_osd_label("time", Control.PRESET_CENTER_TOP, Vector2(0, OVERLAY_MARGIN), HORIZONTAL_ALIGNMENT_CENTER)
-	# Battery readouts and flight alerts sit below the FPS counter.
+	# Battery readouts sit below the FPS counter.
 	_osd_label("bat", Control.PRESET_TOP_LEFT, Vector2(16, 50), HORIZONTAL_ALIGNMENT_LEFT)
 	_osd_label("mah", Control.PRESET_TOP_LEFT, Vector2(16, 84), HORIZONTAL_ALIGNMENT_LEFT, 20)
-	_osd_label("flight_alert", Control.PRESET_TOP_LEFT, Vector2(16, 118), HORIZONTAL_ALIGNMENT_LEFT, 16)
 	_osd_label("lq", Control.PRESET_CENTER_RIGHT, Vector2(-48, 66), HORIZONTAL_ALIGNMENT_RIGHT)
 	_osd_label("warn", Control.PRESET_CENTER, Vector2(0, 70), HORIZONTAL_ALIGNMENT_CENTER, 30)
+	_build_flight_alert()
 
 func _update_osd(delta: float) -> void:
 	if _osd == null:
@@ -201,6 +219,7 @@ func _update_osd(delta: float) -> void:
 	var bat_on: bool = Settings.battery_enabled
 	var osd_on: bool = Settings.osd_enabled
 	_update_osd_status()
+	_update_flight_alert()
 	_osd_labels.bat.text = "%.1fV  %.2fV/cell" % [b.pack_v(), b.cell_v]
 	_osd_labels.mah.text = "%dmAh" % int(b.used_mah)
 	_osd_labels.time.text = "%02d:%02d" % [t / 60, t % 60]
@@ -604,15 +623,21 @@ func _update_osd_status() -> void:
 	var mode_text := "ANGLE" if InputManager.self_level else "ACRO"
 	_osd_labels.mode.text = mode_text
 	_osd_labels.status.text = armed_text
-	var alert := InputManager.arm_hint()
+
+func _update_flight_alert() -> void:
+	var title := "Disarmed"
+	var detail := InputManager.arm_hint()
 	if _drone.stuck_time > 0.4:
-		alert = "CRASHED, turning upright in %.1f s" % maxf(Drone.RECOVER_TIME - _drone.stuck_time, 0.0)
-	_osd_labels.flight_alert.text = alert
+		title = "Crashed"
+		detail = "Turning upright in %.1f s" % maxf(Drone.RECOVER_TIME - _drone.stuck_time, 0.0)
+	_flight_alert.visible = not detail.is_empty()
+	_flight_alert_title.text = title
+	_flight_alert_detail.text = detail
 
 func hide_status_for_capture() -> void:
 	_fps_label.self_modulate.a = 0.0
 	_flight_status.modulate.a = 0.0
-	_osd_labels.flight_alert.self_modulate.a = 0.0
+	_flight_alert.modulate.a = 0.0
 
 func _build_tuning_panel() -> void:
 	_tuning_panel = PanelContainer.new()
