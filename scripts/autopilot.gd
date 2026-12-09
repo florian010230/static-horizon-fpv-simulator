@@ -110,8 +110,8 @@ func _timed_shots(map_id: String, at: PackedStringArray) -> void:
 		while (Time.get_ticks_msec() - t0) / 1000.0 < float(s):
 			await tree.process_frame
 		var ui: Node = tree.current_scene.find_child("UI", true, false)
-		if ui and ui.get("_hud_label") and ui._hud_label.visible:
-			ui._hud_label.visible = false # (no ARMED/FPS status line on website shots)
+		if ui and ui.has_method("hide_status_for_capture") and ui._fps_label.self_modulate.a > 0.0:
+			ui.hide_status_for_capture()
 			await tree.process_frame
 			await tree.process_frame
 		tree.root.get_node("DevPreviewCapture")._shot("race_%s_t%s_%ss.png" % [map_id, arg("track", "1"), s])

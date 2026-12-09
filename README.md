@@ -109,12 +109,12 @@ performance and can filter by it:
 | Office Whoop Race (Race mode) | Low, whoop | 6 tracks (2 easy, 2 medium, 2 hard) of 60 cm gates between desks on a 5th floor, one hung from the ceiling, glass meeting room, city below. |
 | Playground | Low, whoop | Tower with slide and rope bridge, swings, crawl tubes, sandbox. |
 
-In flight the top left shows one status line (armed state, mode,
-throttle, FPS; the key list is in the pause menu). A Betaflight-style
-**OSD** shows throttle, altitude, speed and flight time at the right
-(metric or imperial - Settings -> Display -> Units); with "Battery
-simulation" on, the pack voltage (total and per cell), mAh used and
-flight time appear top left, with a LOW BATTERY warning. The High maps
+In flight, the **OSD** shows mode and armed status at the top right,
+throttle, altitude and speed at the bottom left, and flight time at the
+top centre. **FPS** appears at the top left. Both have separate switches
+in Settings -> Camera & screen -> On screen. With "Battery simulation"
+on, the pack voltage (total and per cell) and mAh used appear top left,
+with a LOW BATTERY warning. The High maps
 have only light haze now, a coarse terrain ring out to the horizon so
 their edge never shows, and are 2-4 times the area they were. Each drone carries a typical real
 pack (`scripts/battery.gd`: whoop 1S 480 mAh, Static Three 4S 850 mAh,

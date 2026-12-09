@@ -248,7 +248,9 @@ func _build_settings() -> Control:
 	cam_hint.text = CAMERA_HINTS[clampi(Settings.camera_look, 0, 3)]
 	c1.add_child(cam_hint)
 	UIKit.section(c2, "On screen")
-	UIKit.toggle(c2, "OSD (throttle, altitude, speed, time)", Settings.osd_enabled, func(v: bool): Settings.osd_enabled = v)
+	UIKit.toggle(c2, "OSD", Settings.osd_enabled, func(v: bool): Settings.osd_enabled = v)
+	_hint(c2, "Shows mode, status, throttle, altitude, speed and flight time.")
+	UIKit.toggle(c2, "FPS", Settings.fps_enabled, func(v: bool): Settings.fps_enabled = v)
 	UIKit.toggle(c2, "Crosshair", Settings.crosshair_enabled, func(v: bool): Settings.crosshair_enabled = v)
 	UIKit.toggle(c2, "Stick overlay", Settings.stick_overlay, func(v: bool): Settings.stick_overlay = v)
 	_hint(c2, "Both sticks live at the bottom of the screen - see what your thumbs really do.")

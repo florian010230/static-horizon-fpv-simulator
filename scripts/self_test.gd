@@ -62,9 +62,9 @@ func _run() -> void:
 	_check(not fresh.race_strict, "settings: the competition rule (missed gate voids the lap) is off by default")
 	fresh.free()
 	Settings.units = 1
-	var imp: bool = Settings.speed_text(10.0) == "22mph" and Settings.height_text(10.0) == "33ft" and Settings.spec_tag("150 km/h") == "93 mph"
+	var imp: bool = Settings.speed_text(10.0) == "22 mph" and Settings.height_text(10.0) == "33 ft" and Settings.spec_tag("150 km/h") == "93 mph"
 	Settings.units = 0
-	_check(imp and Settings.speed_text(10.0) == "36km/h", "units: metric and imperial conversions")
+	_check(imp and Settings.speed_text(10.0) == "36 km/h" and Settings.height_text(10.0) == "10 m", "units: metric and imperial display")
 	# Betaflight Actual Rates: ends exact, and default expo ~ the old cubic.
 	var full: float = Rates.rate_deg(Rates.ACTUAL, [70.0, 670.0, 0.54], 1.0)
 	var half: float = Rates.rate_deg(Rates.ACTUAL, [70.0, 670.0, 0.54], 0.5)
@@ -1106,7 +1106,7 @@ func _test_map(map: String, drone_id: String, perf: bool) -> void:
 		_check(climbed > 1.0, tag + ": takes off (keyboard)", "climbed %.2f m, throttle %.2f" % [climbed, InputManager.get_throttle()])
 		_check(d.battery.used_mah > 0.1 and d.battery.cell_v < d.battery.rest_cell_v(1.0) and d.flight_time > 1.0, tag + ": battery drains and flight timer runs", "%.1f mAh, %.2f V/cell, %.1f s" % [d.battery.used_mah, d.battery.cell_v, d.flight_time])
 		var osd: Dictionary = get_tree().current_scene.get_node("UI")._osd_labels
-		_check(osd.has("time") and osd.time.text.begins_with("00:0") and osd.time.visible and osd.spd.text.ends_with("km/h") and osd.thr.visible and osd.bat.visible == Settings.battery_enabled, tag + ": OSD shows the flight (battery group only when enabled)", osd.time.text if osd.has("time") else "no OSD")
+		_check(osd.has("time") and osd.time.text.begins_with("00:0") and osd.time.is_visible_in_tree() and osd.spd_unit.text == "km/h" and osd.thr.is_visible_in_tree() and osd.bat.visible == Settings.battery_enabled, tag + ": OSD shows the flight (battery group only when enabled)", osd.time.text if osd.has("time") else "no OSD")
 		# Steering, Angle mode: W forward, D right (relative to heading).
 		var fwd: Vector3 = -d.global_transform.basis.z
 		fwd.y = 0.0

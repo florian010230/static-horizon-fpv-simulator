@@ -2184,7 +2184,7 @@ func _trailer_stills() -> void:
 	var root: Node = get_tree().current_scene
 	var course: RaceCourse = root.course
 	var ui := root.find_child("UI", true, false) as CanvasLayer
-	ui._hud_label.visible = false
+	ui.hide_status_for_capture()
 	var drone := root.find_child("Drone", true, false) as RigidBody3D
 	drone.freeze = true
 	# 16 m before the gate, nose down by the camera's uptilt: a level view

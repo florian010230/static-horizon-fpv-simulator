@@ -112,9 +112,9 @@ func set_rate_values(axis: int, v: Array) -> void:
 		1: rates_pitch = v
 		2: rates_yaw = v
 
-## Betaflight-style on-screen display in the FPV view (timer, battery,
-## speed, altitude...). The top-left key hints are separate.
+## Flight telemetry over the FPV view.
 var osd_enabled: bool = true
+var fps_enabled: bool = true
 ## Battery simulation: the pack drains, its voltage sags under load and
 ## a drained pack loses punch; the OSD shows voltage, mAh and flight
 ## time. Off (default): unlimited flight, no battery readout.
@@ -124,10 +124,10 @@ var battery_enabled: bool = false
 var units: int = 0
 
 func speed_text(mps: float) -> String:
-	return ("%dmph" % int(round(mps * 2.23694))) if units == 1 else ("%dkm/h" % int(round(mps * 3.6)))
+	return ("%d mph" % int(round(mps * 2.23694))) if units == 1 else ("%d km/h" % int(round(mps * 3.6)))
 
 func height_text(m: float) -> String:
-	return ("%dft" % int(round(m * 3.28084))) if units == 1 else ("%dm" % int(round(m)))
+	return ("%d ft" % int(round(m * 3.28084))) if units == 1 else ("%d m" % int(round(m)))
 
 ## A drone spec tag ("150 km/h", "245 g") in the chosen units.
 func spec_tag(tag: String) -> String:
@@ -249,7 +249,7 @@ var race_track: int = 1
 const SETTINGS_PATH: String = "user://settings.cfg"
 const SAVED_FIELDS: Array[String] = ["crosshair_enabled", "shadows_enabled", "graphics_quality", "performance_mode",
 	"max_fps", "vsync", "camera_angle_deg", "camera_fov_deg", "view_distance", "rates_type", "rates_roll", "rates_pitch", "rates_yaw",
-	"selected_drone", "game_mode", "osd_enabled", "battery_enabled", "video_effect", "wind_level", "units",
+	"selected_drone", "game_mode", "osd_enabled", "fps_enabled", "battery_enabled", "video_effect", "wind_level", "units",
 	"stick_overlay", "prop_wash", "throttle_mid", "throttle_expo", "lens_fisheye",
 	"prop_damage", "water_damage", "race_ghost", "race_strict", "keyboard_strength", "keyboard_help", "race_line_hue", "race_line_length", "check_updates", "first_run_done", "low_res_window", "count_first_start", "first_start_pinged", "camera_look", "rate_profile", "rate_profiles"]
 var _persist: bool = true
