@@ -1,12 +1,12 @@
 extends CanvasLayer
 
-## HUD (armed state, throttle, FPS, key hints) plus a live tuning panel for
+## Flight OSD, FPS, and key hints, plus a live tuning panel for
 ## the drone's PID gains and FPV camera angle, toggled with O. Built in code
 ## rather than hand-laid-out in a .tscn since it's all data-driven sliders.
 
 var _drone: Drone
 var _root: Control
-var _hud_label: Label
+var _fps_label: Label
 var _debug_label: Label
 var _tuning_panel: PanelContainer
 var _crosshair: Control
@@ -14,6 +14,10 @@ var _border_label: Label
 var _border_blink_t: float = 0.0
 var _panel_visible: bool = false ## O toggles; hidden by default (it covers a third of the view)
 var _prev_toggle_key: bool = false
+
+const OVERLAY_MARGIN := 16.0
+const OVERLAY_ROW := 34.0
+const OVERLAY_FONT_SIZE := 24
 
 func _ready() -> void:
 	_root = Control.new()
@@ -34,15 +38,12 @@ func _ready() -> void:
 	_crosshair.draw.connect(_draw_crosshair)
 	_root.add_child(_crosshair)
 
-	_hud_label = Label.new()
-	_hud_label.position = Vector2(16, 16)
-	_hud_label.add_theme_font_size_override("font_size", 16)
-	_root.add_child(_hud_label)
+	_fps_label = _overlay_label(_root, Control.PRESET_TOP_LEFT, Vector2(OVERLAY_MARGIN, OVERLAY_MARGIN), HORIZONTAL_ALIGNMENT_LEFT)
 
 	_debug_label = Label.new()
 	_debug_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_debug_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_debug_label.position = Vector2(-260, 16)
+	_debug_label.position = Vector2(-260, OVERLAY_MARGIN + OVERLAY_ROW * 2)
 	_debug_label.add_theme_font_size_override("font_size", 14)
 	_root.add_child(_debug_label)
 
@@ -63,30 +64,57 @@ var pause_menu: PauseMenu
 
 # --- OSD ----------------------------------------------------------------------
 # Betaflight-style on-screen display: white monospaced text with a black
-# outline in the corners of the FPV picture, the way it looks in real
-# goggles. Left: battery; right: flight time; bottom centre: throttle,
-# speed, altitude; top centre: flight mode; centre: warnings.
+# outline over the FPV picture.
 var _osd: Control
 var _osd_labels: Dictionary = {}
 var _osd_warn_t: float = 0.0
+var _flight_status: GridContainer
 
-func _osd_label(key: String, preset: int, pos: Vector2, align: int, size: int = 26) -> void:
+func _overlay_label(parent: Control, preset: int, pos: Vector2, align: int, size: int = OVERLAY_FONT_SIZE) -> Label:
 	var l := Label.new()
 	l.set_anchors_preset(preset)
-	l.position = pos
+	l.offset_left = pos.x
+	l.offset_right = pos.x
+	l.offset_top = pos.y
+	l.offset_bottom = pos.y + OVERLAY_ROW
 	l.horizontal_alignment = align
 	l.add_theme_font_override("font", _osd_font())
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 7)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if align == HORIZONTAL_ALIGNMENT_CENTER:
 		l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
 		l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	l.grow_vertical = Control.GROW_DIRECTION_BEGIN if preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM] else Control.GROW_DIRECTION_END
-	_osd.add_child(l)
-	_osd_labels[key] = l
+	parent.add_child(l)
+	return l
+
+func _osd_label(key: String, preset: int, pos: Vector2, align: int, size: int = OVERLAY_FONT_SIZE) -> void:
+	_osd_labels[key] = _overlay_label(_osd, preset, pos, align, size)
+
+func _build_flight_status() -> void:
+	_flight_status = GridContainer.new()
+	_flight_status.columns = 2
+	_flight_status.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_flight_status.offset_left = -OVERLAY_MARGIN
+	_flight_status.offset_right = -OVERLAY_MARGIN
+	_flight_status.offset_top = OVERLAY_MARGIN
+	_flight_status.offset_bottom = OVERLAY_MARGIN
+	_flight_status.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_flight_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flight_status.add_theme_constant_override("h_separation", 14)
+	_flight_status.add_theme_constant_override("v_separation", 0)
+	_osd.add_child(_flight_status)
+	var value_width := ceilf(_osd_font().get_string_size("DISARMED", HORIZONTAL_ALIGNMENT_LEFT, -1, OVERLAY_FONT_SIZE).x)
+	for key in ["mode", "status"]:
+		var title := _overlay_label(_flight_status, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_RIGHT)
+		title.text = key.to_upper() + ":"
+		title.custom_minimum_size.y = OVERLAY_ROW
+		var value := _overlay_label(_flight_status, Control.PRESET_TOP_LEFT, Vector2.ZERO, HORIZONTAL_ALIGNMENT_LEFT)
+		value.custom_minimum_size.x = value_width
+		_osd_labels[key] = value
 
 static var _mono: Font
 static func _osd_font() -> Font:
@@ -119,15 +147,16 @@ func _build_osd() -> void:
 	_osd.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_osd.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_osd)
-	# Battery group top left under the status line (only with the battery
-	# simulation on); throttle and altitude at the right, mid-height.
-	_osd_label("bat", Control.PRESET_TOP_LEFT, Vector2(16, 52), HORIZONTAL_ALIGNMENT_LEFT, 24)
+	_build_flight_status()
+	_osd_label("time", Control.PRESET_CENTER_TOP, Vector2(0, OVERLAY_MARGIN), HORIZONTAL_ALIGNMENT_CENTER)
+	_osd_label("thr", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW * 3), HORIZONTAL_ALIGNMENT_LEFT)
+	_osd_label("alt", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW * 2), HORIZONTAL_ALIGNMENT_LEFT)
+	_osd_label("spd", Control.PRESET_BOTTOM_LEFT, Vector2(OVERLAY_MARGIN, -OVERLAY_MARGIN - OVERLAY_ROW), HORIZONTAL_ALIGNMENT_LEFT)
+	# Battery readouts and flight alerts sit below the FPS counter.
+	_osd_label("bat", Control.PRESET_TOP_LEFT, Vector2(16, 50), HORIZONTAL_ALIGNMENT_LEFT)
 	_osd_label("mah", Control.PRESET_TOP_LEFT, Vector2(16, 84), HORIZONTAL_ALIGNMENT_LEFT, 20)
-	_osd_label("thr", Control.PRESET_CENTER_RIGHT, Vector2(-48, -70), HORIZONTAL_ALIGNMENT_RIGHT, 24)
-	_osd_label("alt", Control.PRESET_CENTER_RIGHT, Vector2(-48, -36), HORIZONTAL_ALIGNMENT_RIGHT, 24)
-	_osd_label("spd", Control.PRESET_CENTER_RIGHT, Vector2(-48, -2), HORIZONTAL_ALIGNMENT_RIGHT, 24)
-	_osd_label("time", Control.PRESET_CENTER_RIGHT, Vector2(-48, 32), HORIZONTAL_ALIGNMENT_RIGHT, 24)
-	_osd_label("lq", Control.PRESET_CENTER_RIGHT, Vector2(-48, 66), HORIZONTAL_ALIGNMENT_RIGHT, 24)
+	_osd_label("flight_alert", Control.PRESET_TOP_LEFT, Vector2(16, 118), HORIZONTAL_ALIGNMENT_LEFT, 16)
+	_osd_label("lq", Control.PRESET_CENTER_RIGHT, Vector2(-48, 66), HORIZONTAL_ALIGNMENT_RIGHT)
 	_osd_label("warn", Control.PRESET_CENTER, Vector2(0, 70), HORIZONTAL_ALIGNMENT_CENTER, 30)
 
 func _update_osd(delta: float) -> void:
@@ -143,6 +172,7 @@ func _update_osd(delta: float) -> void:
 	var t: int = int(_drone.flight_time)
 	var bat_on: bool = Settings.battery_enabled
 	var osd_on: bool = Settings.osd_enabled
+	_update_osd_status()
 	_osd_labels.bat.text = "%.1fV  %.2fV/cell" % [b.pack_v(), b.cell_v]
 	_osd_labels.mah.text = "%dmAh" % int(b.used_mah)
 	_osd_labels.time.text = "%02d:%02d" % [t / 60, t % 60]
@@ -151,6 +181,7 @@ func _update_osd(delta: float) -> void:
 	_osd_labels.thr.text = "THR %d%%" % int(round(InputManager.get_throttle() * 100.0))
 	_osd_labels.alt.text = "ALT " + Settings.height_text(maxf(0.0, _drone.global_position.y - _drone._spawn_transform.origin.y))
 	_osd_labels.spd.text = "SPD " + Settings.speed_text(_drone.linear_velocity.length())
+	_flight_status.visible = osd_on
 	for k in ["thr", "alt", "spd", "time"]:
 		_osd_labels[k].visible = osd_on
 	# Video link quality (FpvVideo) - not on the Clean camera.
@@ -247,9 +278,10 @@ func _process(delta: float) -> void:
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
 	_update_key_guide()
-	_update_hud()
 	_update_los()
 	_update_osd(delta)
+	_fps_label.visible = Settings.fps_enabled
+	_fps_label.text = "FPS %d" % Engine.get_frames_per_second()
 	_poll_results_close()
 	if _tuning_panel:
 		_tuning_panel.visible = _panel_visible
@@ -348,6 +380,11 @@ func _update_key_guide() -> void:
 		# reads "silent" (the OS reports only changes), so _joy_connected()
 		# was false and the hint showed with a radio (user, 2026-10-28).
 		_key_hint.visible = not Settings.keyboard_help and keys and InputManager.radio_status() == "none" and _key_hint_left > 0.0
+		if _key_hint.visible:
+			var bottom_padding := OVERLAY_MARGIN
+			if Settings.osd_enabled:
+				bottom_padding += OVERLAY_ROW * 3 + 8.0
+			_key_hint.position.y = _root.size.y - bottom_padding - _key_hint.size.y
 
 ## While flying: hidden AND confined to the window (2026-10-12: plain
 ## HIDDEN let macOS show the cursor again now and then - after a menu, the
@@ -534,18 +571,20 @@ func _handle_toggle() -> void:
 	_prev_toggle_key = key
 	# Esc opens the in-game pause menu (PauseMenu handles it).
 
-## One status line, top left: armed state (with why it won't arm, or
-## the crash-recovery countdown), mode, throttle, FPS. Everything else
-## is in the OSD or the pause menu.
-func _update_hud() -> void:
+func _update_osd_status() -> void:
 	var armed_text := "ARMED" if InputManager.armed else "DISARMED"
-	var arm_hint: String = InputManager.arm_hint()
-	if arm_hint != "":
-		armed_text = "DISARMED (%s)" % arm_hint
-	if _drone and _drone.stuck_time > 0.4:
-		armed_text += " - CRASHED, turning upright in %.1f s" % maxf(Drone.RECOVER_TIME - _drone.stuck_time, 0.0)
 	var mode_text := "ANGLE" if InputManager.self_level else "ACRO"
-	_hud_label.text = "%s     %s     Throttle %d%%     FPS %d" % [armed_text, mode_text, int(round(InputManager.get_throttle() * 100.0)), Engine.get_frames_per_second()]
+	_osd_labels.mode.text = mode_text
+	_osd_labels.status.text = armed_text
+	var alert := InputManager.arm_hint()
+	if _drone.stuck_time > 0.4:
+		alert = "CRASHED, turning upright in %.1f s" % maxf(Drone.RECOVER_TIME - _drone.stuck_time, 0.0)
+	_osd_labels.flight_alert.text = alert
+
+func hide_status_for_capture() -> void:
+	_fps_label.self_modulate.a = 0.0
+	_flight_status.modulate.a = 0.0
+	_osd_labels.flight_alert.self_modulate.a = 0.0
 
 func _build_tuning_panel() -> void:
 	_tuning_panel = PanelContainer.new()
